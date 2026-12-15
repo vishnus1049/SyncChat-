@@ -27,7 +27,7 @@ import org.signal.libsignal.protocol.state.SignedPreKeyRecord
  * Publishes this phone's public keys to Firestore and fetches other users' prekey bundles.
  *
  * users/{uid}            name, email, regId, identity, spkId/spk/spkSig, kpkId/kpk/kpkSig (all public)
- * users/{uid}/prekeys/*  one-time EC prekeys, each claimed (deleted) by the first sender that uses it
+ * users/{uid}/prekeys/{id}  one-time EC prekeys, each claimed (deleted) by the first sender that uses it
  * directory/{sha256(email)} -> uid, so contacts can be found by exact email without listing users
  */
 class Keys(ctx: Context, private val store: SignalStore) {
