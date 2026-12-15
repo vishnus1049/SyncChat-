@@ -51,6 +51,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true  // required by libsignal-android
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures {
@@ -83,6 +84,7 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.libsignal.android)
     implementation(libs.androidx.work.runtime)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)
 }
