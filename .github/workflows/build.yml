@@ -1,0 +1,68 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Add Firebase config
+        if: ${{ env.GS_JSON != '' }}
+        run: printf '%s' "$GS_JSON" > app/google-services.json
+
+      - name: Build info
+        run: |
+          if [ -f app/google-services.json ]; then echo "Firebase: configured" >> $GITHUB_STEP_SUMMARY; else echo "Firebase: NOT configured (add GOOGLE_SERVICES_JSON secret)" >> $GITHUB_STEP_SUMMARY; fi
+          echo "Debug key fingerprints (add to Firebase > Project settings > Your Android app):" >> $GITHUB_STEP_SUMMARY
+          keytool -list -v -keystore app/debug.keystore -storepass android | grep -E "SHA1|SHA256" >> $GITHUB_STEP_SUMMARY
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sync-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      # Signed release bundle for Play Store. Runs only when signing secrets exist.
+      - name: Decode keystore
+        if: ${{ env.KEYSTORE_B64 != '' }}
+        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed release AAB
+        if: ${{ env.KEYSTORE_B64 != '' }}
+        env:
+          SIGNING_STORE_FILE: ${{ runner.temp }}/release.jks
+          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('app/build/outputs/bundle/release/*.aab') != '' }}
+        with:
+          name: sync-release-aab
+          path: app/build/outputs/bundle/release/*.aab

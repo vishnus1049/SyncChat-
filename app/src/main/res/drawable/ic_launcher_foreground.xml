@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Speech bubble with a keyhole: a private conversation -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,34 L72,34 Q78,34 78,40 L78,62 Q78,68 72,68 L52,68 L42,77 L43,68 L36,68 Q30,68 30,62 L30,40 Q30,34 36,34 Z" />
+    <path android:fillColor="#2D2A5E"
+        android:pathData="M54,42 A6,6 0 1,1 53.99,42 Z M51.5,52 L56.5,52 L58,61 L50,61 Z" />
+</vector>

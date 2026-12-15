@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verified() { return request.auth.token.email_verified == true; }
+
+    // Public keys and display name. Readable one doc at a time; no listing of users.
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow create, update: if isMe(uid)
+        && request.resource.data.email == myEmail()
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+      allow delete: if isMe(uid);
+
+      // One-time prekeys. Any sender may claim (delete) one; only the owner adds them.
+      match /prekeys/{id} {
+        allow get: if signedIn();
+        allow list: if signedIn() && request.query.limit <= 5;
+        allow list: if isMe(uid);
+        allow create: if isMe(uid);
+        allow delete: if signedIn();
+      }
+    }
+
+    // sha256(email) -> uid. Only the verified owner of an email can claim its entry.
+    match /directory/{hash} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && verified()
+        && hash == hashing.sha256(myEmail()).toHexString().lower()
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Encrypted message queue. Anyone may drop ciphertext in; only the recipient reads and deletes it.
+    match /inbox/{uid}/messages/{id} {
+      allow read, delete: if isMe(uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'type', 'body', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.type in [2, 3]
+        && request.resource.data.body is bytes
+        && request.resource.data.body.size() < 65536
+        && request.resource.data.ts == request.time;
+    }
+
+    // Encrypted attachment chunks.
+    match /blobs/{id} {
+      allow read: if signedIn() && resource.data.to == request.auth.uid;
+      allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 720000
+        && request.resource.data.ts == request.time;
+    }
+  }
+}
